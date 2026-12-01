@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Lead Map{% endblock %}
+{% block content %}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="mb-0">Lead Map</h2>
+  <a href="{{ url_for('leads.index') }}" class="btn btn-outline-secondary btn-sm">Back to Leads</a>
+</div>
+<p class="text-muted mb-3">
+  Open leads by place, coloured by priority. Hot, Warm and Cold come from the same scoring rules as the Leads page.
+  Won and lost leads are not shown.
+</p>
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <div class="form-check form-check-inline">
+    <input class="form-check-input flt" type="checkbox" id="fHot" value="Hot" checked>
+    <label class="form-check-label" for="fHot"><span class="badge bg-danger">Hot</span> <span id="nHot" class="small text-muted"></span></label>
+  </div>
+  <div class="form-check form-check-inline">
+    <input class="form-check-input flt" type="checkbox" id="fWarm" value="Warm" checked>
+    <label class="form-check-label" for="fWarm"><span class="badge bg-warning text-dark">Warm</span> <span id="nWarm" class="small text-muted"></span></label>
+  </div>
+  <div class="form-check form-check-inline">
+    <input class="form-check-input flt" type="checkbox" id="fCold" value="Cold" checked>
+    <label class="form-check-label" for="fCold"><span class="badge bg-secondary">Cold</span> <span id="nCold" class="small text-muted"></span></label>
+  </div>
+  <button type="button" id="resetView" class="btn btn-outline-primary btn-sm">Show all pins</button>
+  <span id="status" class="small text-muted"></span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div id="leadmap" style="height: 560px;" class="rounded shadow-sm border bg-white"></div>
+    <div class="small text-muted mt-2">
+      Pins in the same city are spread slightly so they do not overlap. A dashed ring means the city is not in the
+      built-in list, so the pin sits at the centre of the state.
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="bg-white rounded shadow-sm p-3">
+      <h6 class="mb-2">By city</h6>
+      <table class="table table-sm mb-0" id="cityTable">
+        <thead><tr><th>City</th><th class="text-center">Hot</th><th class="text-center">Warm</th><th class="text-center">Cold</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="noData" class="text-muted small d-none">
+        No open leads have a location yet. Add a city and state when you add or edit a lead.
+      </div>
+      <div id="unlocated" class="small text-muted mt-2"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var COLORS = { Hot: '#dc3545', Warm: '#ffc107', Cold: '#6c757d' };
+  var map = L.map('leadmap').setView([39.5, -98.35], 4);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+
+  var layer = L.layerGroup().addTo(map);
+  var pins = [], cities = [];
+
+  function money(v) { return '$' + Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 }); }
+
+  function popupFor(p) {
+    var box = document.createElement('div');
+    var title = document.createElement('strong');
+    title.textContent = p.name;
+    box.appendChild(title);
+    function line(text) {
+      box.appendChild(document.createElement('br'));
+      box.appendChild(document.createTextNode(text));
+    }
+    if (p.company) line(p.company);
+    line(p.place + (p.approx ? ' (approximate)' : ''));
+    line(p.label + ' (score ' + p.points + '), ' + p.stage);
+    if (p.value) line('Estimated value ' + money(p.value));
+    box.appendChild(document.createElement('br'));
+    var a = document.createElement('a');
+    a.href = '/leads/' + p.id + '/edit';
+    a.textContent = 'Open lead';
+    box.appendChild(a);
+    return box;
+  }
+
+  function active() {
+    var on = {};
+    document.querySelectorAll('.flt').forEach(function (c) { on[c.value] = c.checked; });
+    return on;
+  }
+
+  function draw(fit) {
+    layer.clearLayers();
+    var on = active(), pts = [];
+    pins.forEach(function (p) {
+      if (!on[p.label]) return;
+      var m = L.circleMarker([p.lat, p.lng], {
+        radius: 9, color: '#222', weight: 1, fillColor: COLORS[p.label], fillOpacity: 0.9,
+        dashArray: p.approx ? '3 3' : null
+      });
+      m.bindPopup(popupFor(p));
+      m.bindTooltip(p.name + ' - ' + p.label);
+      m.addTo(layer);
+      pts.push([p.lat, p.lng]);
+    });
+    if (fit && pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 11 });
+    document.getElementById('status').textContent = pts.length + ' pin(s) shown';
+  }
+
+  function drawTable() {
+    var body = document.querySelector('#cityTable tbody');
+    body.innerHTML = '';
+    cities.forEach(function (c) {
+      var tr = document.createElement('tr');
+      tr.style.cursor = 'pointer';
+      [c.place, c.Hot, c.Warm, c.Cold].forEach(function (v, i) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        if (i) td.className = 'text-center';
+        tr.appendChild(td);
+      });
+      tr.addEventListener('click', function () { map.setView([c.lat, c.lng], 11); });
+      body.appendChild(tr);
+    });
+    document.getElementById('noData').classList.toggle('d-none', cities.length > 0);
+  }
+
+  document.querySelectorAll('.flt').forEach(function (c) {
+    c.addEventListener('change', function () { draw(false); });
+  });
+  document.getElementById('resetView').addEventListener('click', function () { draw(true); });
+
+  fetch('{{ url_for("map_view.data") }}', { headers: { 'Accept': 'application/json' } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      pins = d.pins; cities = d.cities;
+      var n = { Hot: 0, Warm: 0, Cold: 0 };
+      pins.forEach(function (p) { n[p.label]++; });
+      ['Hot', 'Warm', 'Cold'].forEach(function (k) {
+        document.getElementById('n' + k).textContent = '(' + n[k] + ')';
+      });
+      if (d.unlocated) {
+        document.getElementById('unlocated').textContent =
+          d.unlocated + ' open lead(s) have no location and are not on the map.';
+      }
+      drawTable();
+      draw(true);
+    })
+    .catch(function () {
+      document.getElementById('status').textContent = 'Could not load map data.';
+    });
+})();
+</script>
+
+{% endblock %}

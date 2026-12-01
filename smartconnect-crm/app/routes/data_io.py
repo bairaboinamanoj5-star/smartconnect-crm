@@ -6,6 +6,7 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for,
 from flask_login import login_required, current_user
 from app import db
 from app.models import Contact, Lead
+from app.services.geo import apply_location
 
 data_io_bp = Blueprint("data_io", __name__, url_prefix="/data")
 
@@ -15,7 +16,7 @@ SOURCES = ["Website", "Referral", "Walk-in", "Social Media", "Other"]
 
 CONTACT_COLUMNS = ["first_name", "last_name", "email", "phone", "company", "product_interest", "notes"]
 LEAD_COLUMNS = ["first_name", "last_name", "email", "phone", "company", "product_interest",
-                "stage", "source", "estimated_value", "notes"]
+                "stage", "source", "estimated_value", "notes", "city", "state"]
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 1000
@@ -117,7 +118,8 @@ def export_leads():
     rows = [
         [_safe(l.first_name), _safe(l.last_name), _safe(l.email), _safe(l.phone),
          _safe(l.company), _safe(l.product_interest), _safe(l.stage), _safe(l.source),
-         l.estimated_value if l.estimated_value is not None else "", _safe(l.notes)]
+         l.estimated_value if l.estimated_value is not None else "", _safe(l.notes),
+         _safe(l.city), _safe(l.state)]
         for l in leads
     ]
     return _csv_response("leads.csv", LEAD_COLUMNS, rows)
@@ -131,7 +133,7 @@ def template(kind):
         return _csv_response("contacts_template.csv", CONTACT_COLUMNS, [sample])
     if kind == "leads":
         sample = ["Jane", "Doe", "jane@example.com", "555-0100", "Acme Retail", "Laptop",
-                  "New", "Website", "1200.00", "Interested in gaming laptops"]
+                  "New", "Website", "1200.00", "Interested in gaming laptops", "Chicago", "IL"]
         return _csv_response("leads_template.csv", LEAD_COLUMNS, [sample])
     return redirect(url_for("data_io.index"))
 
@@ -222,7 +224,7 @@ def import_leads():
             except InvalidOperation:
                 value = None
 
-        db.session.add(Lead(
+        new_lead = Lead(
             first_name=first,
             last_name=last,
             email=email,
@@ -234,7 +236,9 @@ def import_leads():
             estimated_value=value,
             notes=_clean(row, "notes"),
             owner_id=current_user.id,
-        ))
+        )
+        apply_location(new_lead, _clean(row, "city", 80), _clean(row, "state", 40))
+        db.session.add(new_lead)
         imported += 1
         existing.add(key)
 

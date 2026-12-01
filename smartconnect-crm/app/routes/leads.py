@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 from sqlalchemy import func
 from app import db
 from app.models import Lead, Activity
+from app.services.geo import US_STATES, apply_location
 from app.services.lead_ai import score_lead, suggest_next_action, fallback_next_action
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
@@ -10,6 +11,13 @@ leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 STAGES = ["New", "Contacted", "Qualified", "Proposal Sent", "Won", "Lost"]
 SOURCES = ["Website", "Referral", "Walk-in", "Social Media", "Other"]
 PRODUCT_INTERESTS = ["Phone", "Laptop", "Tablet", "Accessory", "Other"]
+
+
+def _location_notice(status):
+    if status == "state":
+        flash("That city is not in the built-in map list, so the lead is pinned at the centre of its state.", "info")
+    elif status == "invalid":
+        flash("The state was not recognised, so this lead will not appear on the map. Use a two-letter code such as IL.", "warning")
 
 
 def _visible_leads_query():
@@ -111,13 +119,15 @@ def new():
             flash("First and last name are required.", "danger")
             return redirect(url_for("leads.new"))
 
+        status = apply_location(lead, request.form.get("city"), request.form.get("state"))
         db.session.add(lead)
         db.session.commit()
         flash("Lead added.", "success")
+        _location_notice(status)
         return redirect(url_for("leads.index"))
 
     return render_template(
-        "lead_form.html", lead=None, stages=STAGES, sources=SOURCES, product_interests=PRODUCT_INTERESTS
+        "lead_form.html", lead=None, stages=STAGES, sources=SOURCES, product_interests=PRODUCT_INTERESTS, states=US_STATES
     )
 
 
@@ -147,12 +157,14 @@ def edit(lead_id):
             flash("First and last name are required.", "danger")
             return redirect(url_for("leads.edit", lead_id=lead.id))
 
+        status = apply_location(lead, request.form.get("city"), request.form.get("state"))
         db.session.commit()
         flash("Lead updated.", "success")
+        _location_notice(status)
         return redirect(url_for("leads.index"))
 
     return render_template(
-        "lead_form.html", lead=lead, stages=STAGES, sources=SOURCES, product_interests=PRODUCT_INTERESTS
+        "lead_form.html", lead=lead, stages=STAGES, sources=SOURCES, product_interests=PRODUCT_INTERESTS, states=US_STATES
     )
 
 

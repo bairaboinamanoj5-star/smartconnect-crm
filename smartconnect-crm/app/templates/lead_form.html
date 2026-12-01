@@ -70,6 +70,23 @@
     </div>
   </div>
 
+  <div class="row mb-3">
+    <div class="col-8">
+      <label class="form-label">City <span class="text-muted small">(used for the Lead Map)</span></label>
+      <input type="text" name="city" class="form-control" maxlength="80" placeholder="e.g. Chicago"
+             value="{{ lead.city if lead and lead.city else '' }}">
+    </div>
+    <div class="col-4">
+      <label class="form-label">State</label>
+      <select name="state" class="form-select">
+        <option value="">--</option>
+        {% for code, name in states.items() %}
+          <option value="{{ code }}" {% if lead and lead.state == code %}selected{% endif %}>{{ code }} - {{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
   <div class="mb-3">
     <label class="form-label">Notes</label>
     <textarea name="notes" class="form-control" rows="3">{{ lead.notes if lead else '' }}</textarea>

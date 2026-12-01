@@ -33,3 +33,10 @@
 - AI features (email generator, lead summary, recommendations)
 - Analytics dashboard
 - Data import/export
+
+## Lead Map
+
+Open leads can be seen on a map (sidebar: Lead Map), coloured Hot / Warm / Cold. Each lead has a City and State;
+coordinates come from a built-in city list (`app/services/geo.py`), so no outside geocoding service is used.
+Existing databases get the new columns automatically at start-up. To give existing sample leads a location, run
+`python assign_sample_locations.py` once.

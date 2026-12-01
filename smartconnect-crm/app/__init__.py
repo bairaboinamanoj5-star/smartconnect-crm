@@ -35,6 +35,7 @@ def create_app():
     from app.routes.ai_settings import ai_settings_bp
     from app.routes.users import users_bp
     from app.routes.health import health_bp  # NEW
+    from app.routes.map_view import map_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -47,5 +48,14 @@ def create_app():
     app.register_blueprint(ai_settings_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(health_bp)  # NEW
+    app.register_blueprint(map_bp)
+
+    # Make sure an existing database has the Lead Map columns before any request is served.
+    with app.app_context():
+        try:
+            from app.schema import ensure_lead_location_columns
+            ensure_lead_location_columns(db)
+        except Exception as exc:  # database not reachable yet, or table not created yet
+            app.logger.warning("Lead Map column check skipped: %s", exc)
 
     return app

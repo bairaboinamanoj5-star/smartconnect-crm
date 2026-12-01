@@ -5,6 +5,7 @@ from faker import Faker
 
 from app import create_app, db, bcrypt
 from app.models import User, Contact, Lead, Activity
+from app.services.geo import apply_location
 
 app = create_app()
 fake = Faker()
@@ -18,6 +19,14 @@ ELECTRONICS_COMPANIES = [
     "TechHive Electronics", "ByteMart", "GadgetWorks", "CircuitCity Retail",
     "NextGen Devices", "PixelPoint Store", "MobileEdge", "SmartBuy Electronics",
     "CoreTech Solutions", "Quantum Gadgets",
+]
+
+
+# Simulated locations: mostly the Chicago area, plus a few Midwest cities
+SAMPLE_PLACES = [
+    ("Chicago", "IL"), ("Chicago", "IL"), ("Chicago", "IL"), ("Naperville", "IL"),
+    ("Evanston", "IL"), ("Schaumburg", "IL"), ("Oak Park", "IL"), ("Joliet", "IL"),
+    ("Milwaukee", "WI"), ("Indianapolis", "IN"), ("Detroit", "MI"),
 ]
 
 
@@ -89,6 +98,8 @@ def seed():
             notes=fake.sentence(nb_words=10),
             owner_id=random.choice(reps).id,
         )
+        city, state = random.choice(SAMPLE_PLACES)
+        apply_location(lead, city, state)
         db.session.add(lead)
         leads.append(lead)
 

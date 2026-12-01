@@ -71,6 +71,13 @@ class Lead(db.Model):
     estimated_value = db.Column(db.Numeric(10, 2), nullable=True)
     notes = db.Column(db.Text, nullable=True)
 
+    # Where the lead is, for the Lead Map (see app/services/geo.py)
+    city = db.Column(db.String(80), nullable=True)
+    state = db.Column(db.String(2), nullable=True)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+    location_precision = db.Column(db.String(10), nullable=True)  # "city" or "state"
+
     contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"), nullable=True)
     contact = db.relationship("Contact", backref=db.backref("leads", lazy=True))
 

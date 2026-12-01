@@ -30,6 +30,9 @@
         <a class="sc-nav-link {% if request.endpoint == 'leads.index' %}active{% endif %}" href="{{ url_for('leads.index') }}">
           <i class="bi bi-funnel-fill"></i> Leads
         </a>
+        <a class="sc-nav-link {% if request.endpoint and request.endpoint.startswith('map_view.') %}active{% endif %}" href="{{ url_for('map_view.index') }}">
+          <i class="bi bi-geo-alt-fill"></i> Lead Map
+        </a>
         <a class="sc-nav-link {% if request.endpoint == 'activities.index' %}active{% endif %}" href="{{ url_for('activities.index') }}">
           <i class="bi bi-clock-history"></i> Activities
         </a>
